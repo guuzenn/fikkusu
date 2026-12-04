@@ -1,0 +1,63 @@
+{
+  "action": "triggered",
+  "installation": { "uuid": "7a485448-a9e2-4c85-8a3c-4f44175783c9" },
+  "data": {
+    "event": {
+      "event_id": "68ad2fcbe9b44b8b9c3bd8e1f0b7a1c2",
+      "issue_id": "6104512399",
+      "project": 4508000000000001,
+      "title": "TypeError: Cannot read properties of undefined (reading 'price')",
+      "culprit": "summarizeCart(src/services/cart)",
+      "release": "3b02b9ce254db7b6560e195dcf0d14b1067ecabe",
+      "environment": "staging",
+      "platform": "node",
+      "level": "error",
+      "web_url": "https://fikkusu.sentry.io/issues/6104512399/events/68ad2fcbe9b44b8b9c3bd8e1f0b7a1c2/",
+      "issue_url": "https://sentry.io/api/0/issues/6104512399/",
+      "tags": [
+        ["environment", "staging"],
+        ["release", "3b02b9ce254db7b6560e195dcf0d14b1067ecabe"]
+      ],
+      "exception": {
+        "values": [
+          {
+            "type": "TypeError",
+            "value": "Cannot read properties of undefined (reading 'price')",
+            "mechanism": { "type": "express", "handled": false },
+            "stacktrace": {
+              "frames": [
+                {
+                  "filename": "node:internal/process/task_queues",
+                  "function": "process.processTicksAndRejections",
+                  "lineno": 105,
+                  "in_app": false
+                },
+                {
+                  "filename": "/repo/node_modules/.pnpm/express@5.3.0/node_modules/express/lib/router/layer.js",
+                  "module": "express.lib.router:layer",
+                  "function": "Layer.handle",
+                  "lineno": 152,
+                  "in_app": false
+                },
+                {
+                  "filename": "/repo/apps/shop/src/routes/shop.ts",
+                  "function": "<anonymous>",
+                  "lineno": 74,
+                  "in_app": true
+                },
+                {
+                  "filename": "/repo/apps/shop/src/services/cart.ts",
+                  "function": "summarizeCart",
+                  "lineno": 88,
+                  "in_app": true
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "triggered_rule": "New issue -> fikkusu"
+  },
+  "actor": { "type": "application", "id": "sentry", "name": "Sentry" }
+}
