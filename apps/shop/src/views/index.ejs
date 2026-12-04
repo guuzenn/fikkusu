@@ -1,0 +1,17 @@
+<%- include('partials/header') %>
+<h1>Accounts &amp; vouchers</h1>
+<div class="grid">
+  <% products.forEach(function (p) { %>
+    <div class="card">
+      <a href="/products/<%= p.slug %>"><strong><%= p.name %></strong></a>
+      <p>
+        <% if (p.rank) { %><span class="tag"><%= p.rank %></span><% } %>
+        <span class="tag"><%= p.region %></span>
+        <% if (p.skinCount) { %><span class="tag"><%= p.skinCount %> skins</span><% } %>
+      </p>
+      <div class="price"><%= formatRupiah(p.price) %></div>
+      <% if (p.stock === 0) { %><div class="soldout">Sold out</div><% } %>
+    </div>
+  <% }) %>
+</div>
+<%- include('partials/footer') %>

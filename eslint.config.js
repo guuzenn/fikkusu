@@ -10,6 +10,10 @@ export default tseslint.config(
   prettier,
   {
     rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', destructuredArrayIgnorePattern: '^_' },
+      ],
       // The agent must never ship focused tests; the policy check enforces this too.
       'no-restricted-properties': [
         'error',

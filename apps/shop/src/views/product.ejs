@@ -1,0 +1,27 @@
+<%- include('partials/header') %>
+<p><a href="/" class="muted">&larr; All listings</a></p>
+<div class="card">
+  <h1><%= product.name %></h1>
+  <p>
+    <% if (product.rank) { %><span class="tag"><%= product.rank %></span><% } %>
+    <span class="tag"><%= product.region %></span>
+    <% if (product.skinCount) { %><span class="tag"><%= product.skinCount %> skins</span><% } %>
+    <span class="tag"><%= product.kind %></span>
+  </p>
+  <p><%= product.description %></p>
+  <p class="price"><%= formatRupiah(product.price) %></p>
+  <% if (product.stock === 0) { %>
+    <p class="soldout">Sold out</p>
+  <% } else { %>
+    <p class="muted"><%= product.stock %> in stock</p>
+    <form method="post" action="/cart/items">
+      <input type="hidden" name="productId" value="<%= product.id %>">
+      <% if (product.kind === 'voucher') { %>
+        <label for="quantity">Quantity</label>
+        <input id="quantity" type="number" name="quantity" value="1" min="1" max="<%= product.stock %>">
+      <% } %>
+      <p><button type="submit">Add to cart</button></p>
+    </form>
+  <% } %>
+</div>
+<%- include('partials/footer') %>

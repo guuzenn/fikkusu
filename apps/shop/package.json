@@ -4,10 +4,25 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "node --watch --import ./src/instrument.ts src/server.ts",
+    "start": "node --import ./src/instrument.ts src/server.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "devDependencies": {
+    "@types/cookie-parser": "^1.4.10",
+    "@types/ejs": "^3.1.5",
+    "@types/express": "^5.0.6",
+    "@types/supertest": "^7.2.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "supertest": "^7.3.2",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@sentry/node": "^11.20.0",
+    "cookie-parser": "^1.4.7",
+    "ejs": "^7.0.2",
+    "express": "^5.3.0"
   }
 }

@@ -1,0 +1,32 @@
+<%- include('partials/header') %>
+<h1>Cart</h1>
+<% if (summary.lines.length === 0) { %>
+  <p class="muted">Your cart is empty. <a href="/">Browse listings</a>.</p>
+<% } else { %>
+  <table>
+    <thead><tr><th>Item</th><th>Qty</th><th class="num">Price</th><th class="num">Total</th><th></th></tr></thead>
+    <tbody>
+      <% summary.lines.forEach(function (line) { %>
+        <tr>
+          <td><a href="/products/<%= line.product.slug %>"><%= line.product.name %></a></td>
+          <td>
+            <form method="post" action="/cart/items/<%= line.product.id %>">
+              <input type="number" name="quantity" value="<%= line.quantity %>" min="0" max="<%= line.product.stock %>" aria-label="Quantity">
+              <button class="link" type="submit">Update</button>
+            </form>
+          </td>
+          <td class="num"><%= formatRupiah(line.product.price) %></td>
+          <td class="num"><%= formatRupiah(line.lineTotal) %></td>
+          <td>
+            <form method="post" action="/cart/items/<%= line.product.id %>/remove">
+              <button class="link" type="submit">Remove</button>
+            </form>
+          </td>
+        </tr>
+      <% }) %>
+      <tr class="total"><td colspan="3">Subtotal</td><td class="num"><%= formatRupiah(summary.subtotal) %></td><td></td></tr>
+    </tbody>
+  </table>
+  <p><a class="button" href="/checkout">Checkout</a></p>
+<% } %>
+<%- include('partials/footer') %>

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %> · Rank Market (demo)</title>
+  <style>
+    :root { --bg:#0f1923; --panel:#18242f; --line:#2a3a48; --text:#ece8e1; --muted:#8b97a2; --accent:#ff4655; --ok:#3ddc97; }
+    * { box-sizing: border-box; }
+    body { margin:0; font:15px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+    a { color:inherit; }
+    .demo { background:var(--accent); color:#fff; text-align:center; padding:6px; font-size:13px; font-weight:600; }
+    header, main { max-width:960px; margin:0 auto; padding:16px; }
+    header { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); }
+    header .brand { font-weight:800; letter-spacing:.08em; text-decoration:none; text-transform:uppercase; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:16px; }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:16px; }
+    .card a { text-decoration:none; }
+    .muted { color:var(--muted); }
+    .price { font-size:18px; font-weight:700; }
+    .tag { display:inline-block; font-size:12px; padding:1px 8px; border:1px solid var(--line); border-radius:999px; margin-right:4px; }
+    .soldout { color:var(--accent); font-weight:600; }
+    button, .button { background:var(--accent); color:#fff; border:0; border-radius:4px; padding:8px 16px; font:inherit; font-weight:600; cursor:pointer; text-decoration:none; display:inline-block; }
+    button.link { background:none; color:var(--muted); padding:0; text-decoration:underline; }
+    input { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:4px; padding:8px; font:inherit; width:100%; }
+    input[type=number] { width:72px; }
+    table { width:100%; border-collapse:collapse; }
+    td, th { padding:8px; border-bottom:1px solid var(--line); text-align:left; }
+    td.num, th.num { text-align:right; }
+    .total td { font-weight:700; border-bottom:0; }
+    .error { color:var(--accent); font-size:13px; margin:4px 0 0; }
+    .field { margin-bottom:12px; }
+    label { display:block; font-size:13px; color:var(--muted); margin-bottom:4px; }
+    .ok { color:var(--ok); }
+  </style>
+</head>
+<body>
+  <div class="demo">DEMO STORE · nothing here is for sale · used to test automated bug fixing</div>
+  <header>
+    <a class="brand" href="/">Rank Market</a>
+    <a href="/cart">Cart (<%= typeof cartCount === 'undefined' ? 0 : cartCount %>)</a>
+  </header>
+  <main>

@@ -1,0 +1,18 @@
+<%- include('partials/header') %>
+<h1 class="ok">Order confirmed</h1>
+<p class="muted">Order <code><%= order.publicId %></code> · placed <%= formatDateTime(order.createdAt) %></p>
+<div class="card">
+  <table>
+    <% order.items.forEach(function (item) { %>
+      <tr><td><%= item.productName %> &times; <%= item.quantity %></td><td class="num"><%= formatRupiah(item.unitPrice * item.quantity) %></td></tr>
+    <% }) %>
+    <tr><td>Subtotal</td><td class="num"><%= formatRupiah(order.subtotal) %></td></tr>
+    <% if (order.discount > 0) { %>
+      <tr><td>Discount (<%= order.discountCode %>)</td><td class="num"><%= formatRupiah(-order.discount) %></td></tr>
+    <% } %>
+    <tr><td>Delivery fee</td><td class="num"><%= formatRupiah(order.deliveryFee) %></td></tr>
+    <tr class="total"><td>Total</td><td class="num"><%= formatRupiah(order.total) %></td></tr>
+  </table>
+</div>
+<p class="muted">This is a demo. No payment was taken and no account will be delivered to <%= order.email %>.</p>
+<%- include('partials/footer') %>

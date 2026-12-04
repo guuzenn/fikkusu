@@ -1,0 +1,31 @@
+<%- include('partials/header') %>
+<h1>Checkout</h1>
+<% if (errors.cart) { %><p class="error"><%= errors.cart %></p><% } %>
+<div class="card">
+  <table>
+    <% summary.lines.forEach(function (line) { %>
+      <tr><td><%= line.product.name %> &times; <%= line.quantity %></td><td class="num"><%= formatRupiah(line.lineTotal) %></td></tr>
+    <% }) %>
+    <tr class="total"><td>Subtotal</td><td class="num"><%= formatRupiah(summary.subtotal) %></td></tr>
+  </table>
+  <p class="muted">Discount and delivery fee are applied when you place the order.</p>
+</div>
+<form method="post" action="/checkout" class="card" style="margin-top:16px">
+  <div class="field">
+    <label for="name">Name</label>
+    <input id="name" name="name" value="<%= values.name || '' %>" maxlength="80" required>
+    <% if (errors.name) { %><p class="error"><%= errors.name %></p><% } %>
+  </div>
+  <div class="field">
+    <label for="email">Email (the account details are sent here)</label>
+    <input id="email" name="email" type="email" value="<%= values.email || '' %>" required>
+    <% if (errors.email) { %><p class="error"><%= errors.email %></p><% } %>
+  </div>
+  <div class="field">
+    <label for="discountCode">Discount code (optional)</label>
+    <input id="discountCode" name="discountCode" value="<%= values.discountCode || '' %>" placeholder="HEMAT10">
+    <% if (errors.discountCode) { %><p class="error"><%= errors.discountCode %></p><% } %>
+  </div>
+  <button type="submit">Place order</button>
+</form>
+<%- include('partials/footer') %>
