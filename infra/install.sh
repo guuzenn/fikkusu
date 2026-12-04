@@ -54,6 +54,24 @@ EOF
     echo "    created $file"
   fi
 done
+file=$root/env/naitowocchi.env
+if [[ ! -f $file ]]; then
+  umask 077
+  cat >"$file" <<EOF
+# Kill switch: fix jobs only start when this is exactly "true".
+NAITOWOCCHI_ENABLED=false
+MAX_DISPATCHES_PER_HOUR=3
+SENTRY_ENVIRONMENTS=prod,staging
+SENTRY_CLIENT_SECRET=
+GITHUB_REPO=guuzenn/fikkusu
+GITHUB_TOKEN=
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
+TELEGRAM_WEBHOOK_SECRET=$(openssl rand -hex 32)
+TELEGRAM_ALLOWED_USER_IDS=
+EOF
+  echo "    created $file"
+fi
 
 echo "==> SSH key for deployer, forced to ssh-gate.sh"
 install -d -o deployer -g deployer -m 0700 /home/deployer/.ssh

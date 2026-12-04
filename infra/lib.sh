@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Shared helpers for deploy.sh and rollback.sh. Sourced, not executed.
 #
+# Targets ("env" below): prod and staging run the shop, naitowocchi runs the webhook service.
+#
 # State lives in $STATE_DIR:
 #   <env>.current   SHA that is running and passed its health check
 #   <env>.history   one "<utc-time> <sha>" line per healthy activation, oldest first
@@ -11,7 +13,8 @@ set -euo pipefail
 FIKKUSU_ROOT=${FIKKUSU_ROOT:-/opt/fikkusu}
 STATE_DIR=${FIKKUSU_STATE_DIR:-$FIKKUSU_ROOT/state}
 COMPOSE_FILE=${FIKKUSU_COMPOSE_FILE:-$FIKKUSU_ROOT/infra/docker-compose.yml}
-IMAGE_REPO=${FIKKUSU_IMAGE_REPO:-ghcr.io/guuzenn/fikkusu-shop}
+SHOP_IMAGE=${FIKKUSU_SHOP_IMAGE:-ghcr.io/guuzenn/fikkusu-shop}
+NAITOWOCCHI_IMAGE=${FIKKUSU_NAITOWOCCHI_IMAGE:-ghcr.io/guuzenn/fikkusu-naitowocchi}
 HEALTH_TIMEOUT=${FIKKUSU_HEALTH_TIMEOUT:-60}
 HEALTH_INTERVAL=${FIKKUSU_HEALTH_INTERVAL:-2}
 
@@ -23,8 +26,8 @@ die() {
 
 validate_env() {
   case "${1:-}" in
-    prod | staging) ;;
-    *) die "environment must be 'prod' or 'staging', got '${1:-}'" ;;
+    prod | staging | naitowocchi) ;;
+    *) die "target must be 'prod', 'staging' or 'naitowocchi', got '${1:-}'" ;;
   esac
 }
 
@@ -36,7 +39,20 @@ port_for() {
   case "$1" in
     prod) echo 4100 ;;
     staging) echo 4101 ;;
+    naitowocchi) echo 4200 ;;
   esac
+}
+
+service_for() {
+  case "$1" in
+    prod) echo app-prod ;;
+    staging) echo app-staging ;;
+    naitowocchi) echo naitowocchi ;;
+  esac
+}
+
+image_for() {
+  if [[ $1 == naitowocchi ]]; then echo "$NAITOWOCCHI_IMAGE"; else echo "$SHOP_IMAGE"; fi
 }
 
 current_sha() { cat "$STATE_DIR/$1.current" 2>/dev/null || true; }
@@ -48,13 +64,21 @@ take_lock() {
   flock -w 300 9 || die "another deploy or rollback is still running"
 }
 
+# Starts one service. The others keep whatever SHA they are on; their variables are only
+# filled in so the compose file interpolates cleanly, and --no-deps leaves them alone.
 compose_up() {
-  local env=$1 sha=$2 prod_sha staging_sha
+  local env=$1 sha=$2 prod_sha staging_sha naitowocchi_sha
   prod_sha=$(current_sha prod)
   staging_sha=$(current_sha staging)
-  if [[ $env == prod ]]; then prod_sha=$sha; else staging_sha=$sha; fi
+  naitowocchi_sha=$(current_sha naitowocchi)
+  case "$env" in
+    prod) prod_sha=$sha ;;
+    staging) staging_sha=$sha ;;
+    naitowocchi) naitowocchi_sha=$sha ;;
+  esac
   PROD_SHA=${prod_sha:-none} STAGING_SHA=${staging_sha:-none} \
-    docker compose -f "$COMPOSE_FILE" up -d --no-deps "app-$env"
+    NAITOWOCCHI_SHA=${naitowocchi_sha:-none} \
+    docker compose -f "$COMPOSE_FILE" up -d --no-deps "$(service_for "$env")"
 }
 
 # Healthy means /healthz answers 200 *and* reports the SHA we just started, so an old
@@ -76,9 +100,10 @@ wait_healthy() {
 # Pull, start and health-check one SHA. Returns non-zero instead of exiting so callers can
 # roll back. (set -e does not apply inside an `if` condition, hence the explicit checks.)
 activate() {
-  local env=$1 sha=$2
-  log "[$env] pulling $IMAGE_REPO:$sha"
-  docker pull --quiet "$IMAGE_REPO:$sha" >/dev/null || {
+  local env=$1 sha=$2 image
+  image="$(image_for "$env"):$sha"
+  log "[$env] pulling $image"
+  docker pull --quiet "$image" >/dev/null || {
     log "[$env] pull failed"
     return 1
   }

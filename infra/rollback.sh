@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: rollback.sh <prod|staging>
+# Usage: rollback.sh <prod|staging|naitowocchi>
 #
 # Goes back to the most recent SHA that passed its health check in this environment,
 # skipping the one running now and anything rolled back before. The SHA being rolled back

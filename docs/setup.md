@@ -90,6 +90,59 @@ Nothing deploys until step 7, so the steps can be done in any order before that.
 - Actions → `rollback` → prod → goes back to the previous SHA.
 - Valrify still answers on `127.0.0.1:3000` and `:3001` throughout.
 
+## Phase 3: naitowocchi (Sentry webhook, triage, Telegram)
+
+All values go in `/opt/fikkusu/env/naitowocchi.env` on the VPS (created by `install.sh`).
+`NAITOWOCCHI_ENABLED` stays `false` until you have watched a few events get triaged.
+
+**Telegram bot**
+
+1. Talk to [@BotFather](https://t.me/BotFather) → `/newbot` → copy the token into
+   `TELEGRAM_BOT_TOKEN`.
+2. Send any message to the bot, then open
+   `https://api.telegram.org/bot<token>/getUpdates` and copy `message.chat.id` into
+   `TELEGRAM_CHAT_ID` and `message.from.id` into `TELEGRAM_ALLOWED_USER_IDS`.
+3. Once `hooks.<domain>` is live, register the webhook (the secret is already in the env file):
+
+   ```bash
+   source /opt/fikkusu/env/naitowocchi.env
+   curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
+     -d url=https://hooks.<domain>/telegram/webhook \
+     -d secret_token="$TELEGRAM_WEBHOOK_SECRET" \
+     -d 'allowed_updates=["message","callback_query"]'
+   ```
+
+**GitHub token for dispatch**
+
+4. Create a fine-grained personal access token: only the `guuzenn/fikkusu` repository,
+   permission **Contents: Read and write** (the minimum GitHub accepts for
+   `repository_dispatch`), expiry 90 days. Put it in `GITHUB_TOKEN`.
+   That permission could also push branches, so protect `main` and `staging` (Phase 5) so it
+   cannot push to them directly.
+
+**Sentry integration**
+
+5. Sentry → Settings → Developer Settings → **Custom Integration → Internal Integration**:
+   - Name `fikkusu`, Webhook URL `https://hooks.<domain>/webhooks/sentry`
+   - Turn on **Alert Rule Action**
+   - Permissions: Issue & Event **Read** only (no write)
+   - Save, then copy the **Client Secret** into `SENTRY_CLIENT_SECRET`.
+6. Project `shop` → Alerts → Create alert → Issues: _"A new issue is created"_ →
+   action _"Send a notification via fikkusu"_. This sends the full event with the stack trace
+   on the free plan. (The `error` webhook carries the same data but needs a Business plan;
+   naitowocchi accepts both.)
+
+**Deploy and check**
+
+7. Push to `main` → `deploy-naitowocchi` builds and deploys it. On the VPS:
+   `curl 127.0.0.1:4200/healthz`.
+8. In Telegram send `/status`, then `/pause` and `/resume`.
+9. Trigger errors on staging and watch Telegram:
+   - `curl -H "x-debug-token: …" https://staging.shop.<domain>/__debug/boom` → classified as
+     **code-bug** (with `NAITOWOCCHI_ENABLED=false` it says "held: kill switch").
+   - Set `FAKE_SHIPPING_MODE=error` in `shop-staging.env`, redeploy staging, check out → **infra**,
+     no dispatch.
+
 ## Running the shop locally
 
 ```sh

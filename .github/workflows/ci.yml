@@ -37,28 +37,45 @@ jobs:
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: shop
+            dockerfile: apps/shop/Dockerfile
+            port: 4100
+            env: COOKIE_SECRET=ci-only-cookie-secret
+          - name: naitowocchi
+            dockerfile: services/naitowocchi/Dockerfile
+            port: 4200
+            env: SENTRY_CLIENT_SECRET=ci-only-secret
+    name: image (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v5
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:
           context: .
-          file: apps/shop/Dockerfile
+          file: ${{ matrix.dockerfile }}
           push: false
           load: true
           build-args: GIT_SHA=${{ github.sha }}
-          tags: fikkusu-shop:ci
-          cache-from: type=gha
+          tags: fikkusu-${{ matrix.name }}:ci
+          cache-from: type=gha,scope=${{ matrix.name }}
       - name: Boot the image and hit /healthz
+        env:
+          NAME: ${{ matrix.name }}
+          PORT: ${{ matrix.port }}
+          EXTRA_ENV: ${{ matrix.env }}
         run: |
-          docker run -d --name shop -p 4100:4100 --read-only --tmpfs /tmp \
-            -e COOKIE_SECRET=ci-only-cookie-secret fikkusu-shop:ci
+          docker run -d --name "$NAME" -p "$PORT:$PORT" --read-only --tmpfs /tmp \
+            -e "$EXTRA_ENV" "fikkusu-$NAME:ci"
           for _ in $(seq 1 30); do
-            if body=$(curl -fsS http://127.0.0.1:4100/healthz); then
+            if body=$(curl -fsS "http://127.0.0.1:$PORT/healthz"); then
               echo "$body"
               [[ $body == *"\"release\":\"$GITHUB_SHA\""* ]] && exit 0
             fi
             sleep 1
           done
-          docker logs shop
+          docker logs "$NAME"
           exit 1

@@ -32,4 +32,16 @@ server {
     }
 }
 
-# hooks.example.com -> 127.0.0.1:4200 (naitowocchi) is added in Phase 3.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name hooks.example.com;
+
+    # naitowocchi only has /healthz and two authenticated webhook routes; everything else 404s.
+    location / {
+        proxy_pass http://127.0.0.1:4200;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        client_max_body_size 1m;
+    }
+}

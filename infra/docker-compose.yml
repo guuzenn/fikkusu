@@ -50,8 +50,23 @@ services:
     volumes:
       - shop-staging-data:/data
 
-  # naitowocchi (192 MB) is added in Phase 3.
+  # Sentry webhook + Telegram bot. Public only through Nginx at hooks.<domain>, and only
+  # its two authenticated webhook routes plus /healthz exist.
+  naitowocchi:
+    <<: *shop
+    image: ghcr.io/guuzenn/fikkusu-naitowocchi:${NAITOWOCCHI_SHA:-none}
+    mem_limit: 192m
+    memswap_limit: 192m
+    cpus: 0.5
+    env_file: /opt/fikkusu/env/naitowocchi.env
+    environment:
+      RELEASE: ${NAITOWOCCHI_SHA:-none}
+    ports:
+      - 127.0.0.1:4200:4200
+    volumes:
+      - naitowocchi-data:/data
 
 volumes:
   shop-prod-data:
   shop-staging-data:
+  naitowocchi-data:

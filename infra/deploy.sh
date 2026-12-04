@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Usage: deploy.sh <prod|staging> <full-commit-sha>
+# Usage: deploy.sh <prod|staging|naitowocchi> <full-commit-sha>
 #
-# Pulls ghcr.io/guuzenn/fikkusu-shop:<sha>, swaps the container, and waits for /healthz to
-# report that SHA. If it never becomes healthy, the previous SHA is started again and the
-# script exits non-zero.
+# Pulls the image for <sha> (fikkusu-shop or fikkusu-naitowocchi), swaps the container, and
+# waits for /healthz to report that SHA. If it never becomes healthy, the previous SHA is
+# started again and the script exits non-zero.
 # shellcheck source=lib.sh
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
 

@@ -27,9 +27,13 @@ case "$1" in
   compose)
     service=${!#}
     env=${service#app-}
-    if [[ $env == prod ]]; then sha=$PROD_SHA; else sha=$STAGING_SHA; fi
+    case "$env" in
+      prod) sha=$PROD_SHA ;;
+      staging) sha=$STAGING_SHA ;;
+      naitowocchi) sha=$NAITOWOCCHI_SHA ;;
+    esac
     echo "$sha" >"$STUB_DIR/running-$env"
-    echo "compose $env prod=$PROD_SHA staging=$STAGING_SHA" >>"$STUB_DIR/calls"
+    echo "compose $env prod=$PROD_SHA staging=$STAGING_SHA naitowocchi=$NAITOWOCCHI_SHA" >>"$STUB_DIR/calls"
     exit 0 ;;
 esac
 exit 1
@@ -42,6 +46,7 @@ url=${!#}
 case "$url" in
   *:4100/*) env=prod ;;
   *:4101/*) env=staging ;;
+  *:4200/*) env=naitowocchi ;;
   *) exit 7 ;;
 esac
 sha=$(cat "$STUB_DIR/running-$env" 2>/dev/null) || exit 7
@@ -116,8 +121,18 @@ expect_eq "refused rollback keeps A" "$(running prod)" "$A"
 deploy staging "$S"
 expect_eq "staging deploy succeeds" "$?" 0
 expect_ok "staging deploy passes prod's current SHA through untouched" \
-  grep -q "compose staging prod=$A staging=$S" "$STUB_DIR/calls"
+  grep -q "compose staging prod=$A staging=$S naitowocchi=none" "$STUB_DIR/calls"
 expect_eq "prod still on A" "$(running prod)" "$A"
+
+N=$(printf 'e%.0s' {1..40})
+: >"$STUB_DIR/calls"
+deploy naitowocchi "$N"
+expect_eq "naitowocchi deploy succeeds" "$?" 0
+expect_ok "naitowocchi pulls its own image" \
+  grep -q "docker pull --quiet ghcr.io/guuzenn/fikkusu-naitowocchi:$N" "$STUB_DIR/calls"
+expect_ok "naitowocchi deploy leaves the shops on their SHAs" \
+  grep -q "compose naitowocchi prod=$A staging=$S naitowocchi=$N" "$STUB_DIR/calls"
+expect_eq "prod still on A after naitowocchi deploy" "$(running prod)" "$A"
 
 : >"$STUB_DIR/calls"
 deploy prod "abc123"

@@ -36,8 +36,8 @@ jobs:
           push: true
           build-args: GIT_SHA=${{ github.sha }}
           tags: ghcr.io/guuzenn/fikkusu-shop:${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=shop
+          cache-to: type=gha,mode=max,scope=shop
 
   deploy:
     needs: image
