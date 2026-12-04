@@ -4,6 +4,7 @@
 # Goes back to the most recent SHA that passed its health check in this environment,
 # skipping the one running now and anything rolled back before. The SHA being rolled back
 # away from is marked bad so a second rollback keeps going further back.
+# shellcheck source=lib.sh
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
 
 env=${1:-}

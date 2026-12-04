@@ -1,5 +1,5 @@
 **/node_modules
-**/data
+apps/shop/data
 **/coverage
 **/dist
 **/*.sqlite*

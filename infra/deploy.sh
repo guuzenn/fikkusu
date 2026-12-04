@@ -4,6 +4,7 @@
 # Pulls ghcr.io/guuzenn/fikkusu-shop:<sha>, swaps the container, and waits for /healthz to
 # report that SHA. If it never becomes healthy, the previous SHA is started again and the
 # script exits non-zero.
+# shellcheck source=lib.sh
 source "$(dirname "$(readlink -f "$0")")/lib.sh"
 
 env=${1:-}

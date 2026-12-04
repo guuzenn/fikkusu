@@ -65,7 +65,15 @@ fail() {
   echo "FAIL - $1"
   failures=$((failures + 1))
 }
-expect_eq() { [[ "$2" == "$3" ]] && pass "$1" || fail "$1 (expected '$3', got '$2')"; }
+expect_eq() {
+  if [[ "$2" == "$3" ]]; then pass "$1"; else fail "$1 (expected '$3', got '$2')"; fi
+}
+# expect_ok <description> <command...>: passes when the command succeeds.
+expect_ok() {
+  local desc=$1
+  shift
+  if "$@"; then pass "$desc"; else fail "$desc"; fi
+}
 deploy() { bash "$INFRA/deploy.sh" "$@" 2>>"$WORK/log"; }
 rollback() { bash "$INFRA/rollback.sh" "$@" 2>>"$WORK/log"; }
 running() { cat "$STUB_DIR/running-$1" 2>/dev/null; }
@@ -89,7 +97,7 @@ deploy prod "$C"
 expect_eq "unhealthy deploy exits non-zero" "$?" 1
 expect_eq "unhealthy deploy restores B" "$(running prod)" "$B"
 expect_eq "current stays B" "$(current prod)" "$B"
-grep -q "restored $B" "$WORK/log" && pass "log says what was restored" || fail "log says what was restored"
+expect_ok "log says what was restored" grep -q "restored $B" "$WORK/log"
 
 echo "$D" >"$STUB_DIR/fail-pull"
 deploy prod "$D"
@@ -107,9 +115,8 @@ expect_eq "refused rollback keeps A" "$(running prod)" "$A"
 
 deploy staging "$S"
 expect_eq "staging deploy succeeds" "$?" 0
-grep -q "compose staging prod=$A staging=$S" "$STUB_DIR/calls" &&
-  pass "staging deploy passes prod's current SHA through untouched" ||
-  fail "staging deploy passes prod's current SHA through untouched"
+expect_ok "staging deploy passes prod's current SHA through untouched" \
+  grep -q "compose staging prod=$A staging=$S" "$STUB_DIR/calls"
 expect_eq "prod still on A" "$(running prod)" "$A"
 
 : >"$STUB_DIR/calls"
