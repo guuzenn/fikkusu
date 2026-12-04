@@ -1,0 +1,57 @@
+# Installed on the VPS at /opt/fikkusu/infra/docker-compose.yml (root-owned).
+# Do not run `docker compose up` by hand; deploy.sh and rollback.sh set the image SHAs and
+# only ever start one service at a time, so the other environment is never restarted.
+#
+# The VPS also hosts Valrify (Nginx + systemd, ports 3000/3001). Everything here binds to
+# loopback only and has a hard memory limit so it cannot starve it.
+name: fikkusu
+
+x-shop: &shop
+  restart: unless-stopped
+  mem_limit: 256m
+  memswap_limit: 256m
+  cpus: 0.75
+  pids_limit: 128
+  read_only: true
+  tmpfs:
+    - /tmp:size=16m
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: '3'
+
+services:
+  app-prod:
+    <<: *shop
+    image: ghcr.io/guuzenn/fikkusu-shop:${PROD_SHA:-none}
+    env_file: /opt/fikkusu/env/shop-prod.env
+    environment:
+      APP_ENV: prod
+      SENTRY_RELEASE: ${PROD_SHA:-none}
+    ports:
+      - 127.0.0.1:4100:4100
+    volumes:
+      - shop-prod-data:/data
+
+  app-staging:
+    <<: *shop
+    image: ghcr.io/guuzenn/fikkusu-shop:${STAGING_SHA:-none}
+    env_file: /opt/fikkusu/env/shop-staging.env
+    environment:
+      APP_ENV: staging
+      SENTRY_RELEASE: ${STAGING_SHA:-none}
+    ports:
+      - 127.0.0.1:4101:4100
+    volumes:
+      - shop-staging-data:/data
+
+  # naitowocchi (192 MB) is added in Phase 3.
+
+volumes:
+  shop-prod-data:
+  shop-staging-data:

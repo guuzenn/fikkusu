@@ -5,7 +5,7 @@
 Production errors become a PR with a fix and a regression test, pass policy checks, land on
 staging, and wait for one click to ship to prod.
 
-**Status:** Phase 1 (demo shop). See [`docs/brief.md`](docs/brief.md) for the full plan.
+**Status:** Phase 2 (deploy pipeline). See [`docs/brief.md`](docs/brief.md) for the full plan.
 
 The victim app is **Rank Market**, a demo store for game accounts and top-up vouchers. Nothing
 in it is for sale. It exists to produce realistic bugs: Rupiah money maths, percentage and fixed

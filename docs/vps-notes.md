@@ -16,7 +16,7 @@ without showing the diff first.
 | Deploy user   | `deploy` (Valrify's). fikkusu gets its own user, `deployer` |
 | Docker        | Installed (per owner)                                       |
 
-Planned fikkusu ports (loopback only, must be free): `127.0.0.1:4100` app-prod,
+Fikkusu ports (loopback only, must be free): `127.0.0.1:4100` app-prod,
 `127.0.0.1:4101` app-staging, `127.0.0.1:4200` naitowocchi.
 
 ## Inspection checklist (read-only, run on the VPS)

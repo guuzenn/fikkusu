@@ -1,0 +1,35 @@
+# DRAFT, not applied. The VPS already runs Nginx for Valrify, so fikkusu is added as extra
+# server blocks instead of a second proxy on 80/443. Before installing this, compare it with
+# `nginx -T` on the VPS (TLS setup, Cloudflare real-IP config) and review the diff together.
+#
+# Replace example.com with the real domain once it is decided.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name shop.example.com;
+
+    # TODO: copy the TLS / Cloudflare origin-certificate lines used by Valrify's server block.
+
+    location / {
+        proxy_pass http://127.0.0.1:4100;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name staging.shop.example.com;
+
+    location / {
+        proxy_pass http://127.0.0.1:4101;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+# hooks.example.com -> 127.0.0.1:4200 (naitowocchi) is added in Phase 3.

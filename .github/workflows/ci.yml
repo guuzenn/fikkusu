@@ -17,9 +17,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -28,3 +28,37 @@ jobs:
       - run: pnpm format:check
       - run: pnpm typecheck
       - run: pnpm test
+      - name: Lint infra scripts
+        run: shellcheck -x infra/*.sh infra/test/*.sh
+      - name: Test deploy and rollback scripts
+        run: bash infra/test/deploy.test.sh
+
+  # Catches Dockerfile breakage on PRs, before it reaches the staging deploy.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/shop/Dockerfile
+          push: false
+          load: true
+          build-args: GIT_SHA=${{ github.sha }}
+          tags: fikkusu-shop:ci
+          cache-from: type=gha
+      - name: Boot the image and hit /healthz
+        run: |
+          docker run -d --name shop -p 4100:4100 --read-only --tmpfs /tmp \
+            -e COOKIE_SECRET=ci-only-cookie-secret fikkusu-shop:ci
+          for _ in $(seq 1 30); do
+            if body=$(curl -fsS http://127.0.0.1:4100/healthz); then
+              echo "$body"
+              [[ $body == *"\"release\":\"$GITHUB_SHA\""* ]] && exit 0
+            fi
+            sleep 1
+          done
+          docker logs shop
+          exit 1

@@ -1,0 +1,35 @@
+name: VPS command
+description: >
+  Runs one allow-listed command (deploy/rollback) on the VPS as the restricted `deployer` user.
+  The key is forced to infra/ssh-gate.sh on the server, so it cannot open a shell.
+inputs:
+  command:
+    description: "e.g. 'deploy staging <sha>' or 'rollback prod'"
+    required: true
+  host:
+    required: true
+  ssh-key:
+    required: true
+  known-hosts:
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        HOST: ${{ inputs.host }}
+        SSH_KEY: ${{ inputs.ssh-key }}
+        KNOWN_HOSTS: ${{ inputs.known-hosts }}
+        COMMAND: ${{ inputs.command }}
+      run: |
+        set -euo pipefail
+        dir=$(mktemp -d)
+        trap 'rm -rf "$dir"' EXIT
+        printf '%s\n' "$SSH_KEY" >"$dir/key"
+        printf '%s\n' "$KNOWN_HOSTS" >"$dir/known_hosts"
+        chmod 600 "$dir/key"
+        ssh -i "$dir/key" \
+          -o IdentitiesOnly=yes -o BatchMode=yes \
+          -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" \
+          -o ConnectTimeout=15 \
+          "deployer@$HOST" "$COMMAND"

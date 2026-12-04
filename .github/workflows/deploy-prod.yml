@@ -1,0 +1,66 @@
+name: deploy-prod
+
+# Never runs on push. The only triggers are the Telegram "Go" button (repository_dispatch,
+# sent by naitowocchi after an allow-listed user clicks it) and a manual run by a maintainer.
+on:
+  repository_dispatch:
+    types: [deploy-prod]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full commit SHA that is already running on staging
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    environment:
+      name: production
+      url: ${{ vars.PROD_URL }}
+    env:
+      SHA: ${{ github.event.inputs.sha || github.event.client_payload.sha }}
+      REQUESTED_BY: ${{ github.event.client_payload.approved_by || github.actor }}
+    steps:
+      - name: Validate SHA
+        run: |
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Not a full commit SHA: '$SHA'"; exit 1; }
+          echo "Deploying $SHA to prod, approved by $REQUESTED_BY" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@v5
+        with:
+          ref: staging
+          fetch-depth: 0
+
+      # Prod only ever receives code that has already landed on staging.
+      - name: Check the SHA is on staging
+        run: |
+          git merge-base --is-ancestor "$SHA" origin/staging ||
+            { echo "::error::$SHA is not on the staging branch"; exit 1; }
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check the image was built
+        run: docker manifest inspect "ghcr.io/guuzenn/fikkusu-shop:$SHA" > /dev/null
+
+      - uses: ./.github/actions/vps-command
+        with:
+          command: deploy prod ${{ env.SHA }}
+          host: ${{ secrets.DEPLOY_HOST }}
+          ssh-key: ${{ secrets.DEPLOY_SSH_KEY }}
+          known-hosts: ${{ secrets.DEPLOY_KNOWN_HOSTS }}

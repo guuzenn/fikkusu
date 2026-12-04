@@ -29,6 +29,67 @@ Each phase appends its steps here.
 The DSN only allows sending events, so it is not a secret in the strict sense, but keep it in
 `.env` anyway so staging and prod can use different projects later.
 
+## Phase 2: deploy pipeline
+
+Nothing deploys until step 7, so the steps can be done in any order before that.
+
+**On GitHub**
+
+1. Create the `staging` branch from `main` (done by Claude when this phase was pushed).
+2. Settings → Environments: create `staging` and `production`. On `production`, restrict
+   _Deployment branches_ to `staging` and `main`.
+3. After the first `deploy-staging` run has pushed an image, open Packages →
+   `fikkusu-shop` → Package settings and set visibility to **Public**, so the VPS can pull
+   without a registry token. (The image holds no secrets; env files stay on the VPS.)
+
+**On your laptop**
+
+4. Make a dedicated deploy key (no passphrase, used only by GitHub Actions):
+
+   ```powershell
+   ssh-keygen -t ed25519 -N '""' -C fikkusu-deployer -f $HOME\.ssh\fikkusu_deployer
+   ```
+
+**On the VPS** (as root, from a clone of this repo)
+
+5. Install the deployer user, scripts and sudoers rule. This does not touch Nginx or Valrify:
+
+   ```bash
+   git clone https://github.com/guuzenn/fikkusu.git /root/fikkusu-src
+   sudo bash /root/fikkusu-src/infra/install.sh /path/to/fikkusu_deployer.pub
+   ```
+
+   Fill in `SENTRY_DSN` (and optionally `DEBUG_TOKEN`) in `/opt/fikkusu/env/shop-*.env`.
+   To update the scripts later: `git pull` in `/root/fikkusu-src` and re-run `install.sh`.
+   CI never copies scripts to the VPS, so a compromised workflow cannot change what runs as root.
+
+6. Check the key is locked down. From your laptop:
+
+   ```powershell
+   ssh -i $HOME\.ssh\fikkusu_deployer deployer@<vps> whoami
+   ```
+
+   It must print the "allowed commands" message, not `deployer`.
+
+**Back on GitHub**
+
+7. Secrets (both environments, or repository-level): `DEPLOY_HOST`, `DEPLOY_SSH_KEY` (the
+   private key), `DEPLOY_KNOWN_HOSTS` (output of `ssh-keyscan -t ed25519 <vps>`, checked
+   against the fingerprint shown on the VPS console). Variables: `STAGING_URL`, `PROD_URL`, and
+   finally `DEPLOY_ENABLED=true`.
+
+**Nginx** (after the VPS checklist is in): Claude prepares the server blocks from
+[`infra/nginx/fikkusu.conf.example`](../infra/nginx/fikkusu.conf.example) against the real
+`nginx -T` output and shows the diff before anything is installed.
+
+**Acceptance checks**
+
+- Push to `staging` → `deploy-staging` goes green, and `curl 127.0.0.1:4101/healthz` on the VPS
+  shows the new SHA.
+- Actions → `deploy-prod` → Run workflow with that SHA → prod shows it on port 4100.
+- Actions → `rollback` → prod → goes back to the previous SHA.
+- Valrify still answers on `127.0.0.1:3000` and `:3001` throughout.
+
 ## Running the shop locally
 
 ```sh

@@ -1,0 +1,15 @@
+**/node_modules
+**/data
+**/coverage
+**/dist
+**/*.sqlite*
+.git
+.github
+.claude
+.env
+.env.*
+docs
+eval
+infra
+policy
+**/test
