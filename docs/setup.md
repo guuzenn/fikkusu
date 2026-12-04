@@ -143,6 +143,57 @@ All values go in `/opt/fikkusu/env/naitowocchi.env` on the VPS (created by `inst
    - Set `FAKE_SHIPPING_MODE=error` in `shop-staging.env`, redeploy staging, check out → **infra**,
      no dispatch.
 
+## Phase 4: agent fix workflow
+
+None of this needs the VPS.
+
+**Anthropic key**
+
+1. In the [Claude Console](https://console.anthropic.com), create a separate workspace for
+   fikkusu with a monthly spend limit (e.g. $20), and an API key in that workspace. The limit
+   is the hard stop; the workflow also caps each run with `--max-budget-usd`.
+2. GitHub → Settings → Environments → create **`agent`** with secret `ANTHROPIC_API_KEY`.
+   Nothing else goes in this environment.
+
+**GitHub App for opening PRs**
+
+3. Settings (your account) → Developer settings → GitHub Apps → New: name `fikkusu-bot`,
+   no webhook, permissions **Contents: Read & write**, **Pull requests: Read & write**,
+   **Issues: Read & write**. Leave **Workflows** at _No access_, so the bot can never push a
+   change to `.github/workflows`. Install it on `guuzenn/fikkusu` only.
+4. Generate a private key. Create environment **`publish`** with secret
+   `FIKKUSU_BOT_PRIVATE_KEY` (the whole `.pem`), and add repository variable
+   `FIKKUSU_BOT_APP_ID`.
+
+**Optional repository variables**
+
+| Variable               | Default             | Meaning                        |
+| ---------------------- | ------------------- | ------------------------------ |
+| `AGENT_MODEL`          | `claude-sonnet-5-5` | Model for the fix agent        |
+| `AGENT_MAX_BUDGET_USD` | `2`                 | Spend cap per run              |
+| `CLAUDE_CODE_VERSION`  | `2.1.195`           | Pinned Claude Code CLI version |
+
+**Try it by hand**
+
+5. Put a bug on `staging` (for example, in `apps/shop/src/lib/discount.ts` change
+   `Math.min(amount, discount.maxDiscount)` to `Math.max(...)`), then Actions → `agent-fix` →
+   Run workflow with a payload like:
+
+   ```json
+   {
+     "issue_id": "manual-1",
+     "title": "Discount larger than the cap",
+     "exception": "AssertionError: HEMAT10 took Rp 475.000 off a Rp 4.750.000 order; the cap is Rp 150.000",
+     "stacktrace": "at applyDiscount (/repo/apps/shop/src/lib/discount.ts:51)",
+     "environment": "staging"
+   }
+   ```
+
+6. Expect a PR `fikkusu/issue-manual-1 → staging` labelled `fikkusu`, with a new test, the fix,
+   the agent's root cause, confidence and cost. If the agent escalates instead, an issue
+   labelled `needs-human` is opened. Each run keeps its prompt, patch, report and Claude Code
+   result as the `fikkusu-fix` artifact for 30 days.
+
 ## Running the shop locally
 
 ```sh

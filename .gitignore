@@ -8,5 +8,5 @@ coverage/
 *.sqlite
 *.sqlite-*
 *.db
-NIGHTWATCH_REPORT.json
+FIKKUSU_REPORT.json
 .DS_Store

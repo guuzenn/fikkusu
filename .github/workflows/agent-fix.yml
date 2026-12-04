@@ -1,0 +1,197 @@
+name: agent-fix
+
+# naitowocchi sends `sentry-issue` when it triages an error as a code bug. Claude Code runs
+# headless, writes a failing test and a fix, and the result becomes a PR into `staging`.
+#
+# Secrets are split across two jobs:
+#   fix      ANTHROPIC_API_KEY only, read-only repo token, no push rights, no deploy secrets.
+#   publish  GitHub App token that can push a branch and open a PR. Never runs agent code;
+#            it only applies the patch produced by `fix`.
+on:
+  repository_dispatch:
+    types: [sentry-issue]
+  workflow_dispatch:
+    inputs:
+      payload:
+        description: 'Payload JSON, same shape naitowocchi sends (issue_id, title, exception, stacktrace, ...)'
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: agent-fix-${{ github.event.client_payload.issue_id || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: agent
+    permissions:
+      contents: read
+    outputs:
+      issue_id: ${{ steps.prepare.outputs.issue_id }}
+      outcome: ${{ steps.assess.outputs.outcome }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: staging
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Prepare the prompt
+        id: prepare
+        env:
+          DISPATCH_PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+          MANUAL_PAYLOAD: ${{ inputs.payload }}
+        run: |
+          WORK="$RUNNER_TEMP/fikkusu"
+          mkdir -p "$WORK"
+          echo "WORK=$WORK" >> "$GITHUB_ENV"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            printf '%s' "$MANUAL_PAYLOAD" > "$WORK/payload.raw.json"
+          else
+            printf '%s' "$DISPATCH_PAYLOAD" > "$WORK/payload.raw.json"
+          fi
+          node tools/src/agent/cli.ts prepare "$WORK" >> "$GITHUB_OUTPUT"
+
+      - name: Install Claude Code
+        env:
+          VERSION: ${{ vars.CLAUDE_CODE_VERSION || '2.1.195' }}
+        run: npm install -g "@anthropic-ai/claude-code@$VERSION"
+
+      # Cost is capped by --max-budget-usd and the job timeout. dontAsk denies every tool that
+      # is not on the allowlist: no web access, and Bash only for tests, typecheck and git diff.
+      - name: Run the agent
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MODEL: ${{ vars.AGENT_MODEL || 'claude-sonnet-5-5' }}
+          BUDGET: ${{ vars.AGENT_MAX_BUDGET_USD || '2' }}
+        run: |
+          set +e
+          claude -p "$(cat "$WORK/prompt.md")" \
+            --bare \
+            --append-system-prompt-file apps/shop/CLAUDE.md \
+            --model "$MODEL" \
+            --max-budget-usd "$BUDGET" \
+            --permission-mode dontAsk \
+            --allowedTools Read Glob Grep Edit Write \
+              "Bash(pnpm --filter shop test:*)" \
+              "Bash(pnpm --filter shop typecheck:*)" \
+              "Bash(pnpm --filter shop exec vitest:*)" \
+              "Bash(git diff:*)" "Bash(git status:*)" \
+            --disallowedTools WebFetch WebSearch \
+            --output-format json > "$WORK/agent-run.json"
+          status=$?
+          jq -r '"agent finished: \(.subtype // "?"), cost $\(.total_cost_usd // "?"), \(.num_turns // "?") turns"' \
+            "$WORK/agent-run.json" || true
+          echo "claude exited with $status"
+
+      # Our own checks, run without any secret in the environment.
+      - name: Check the agent's work
+        if: always() && steps.prepare.outcome == 'success'
+        run: |
+          if [[ -f FIKKUSU_REPORT.json ]]; then cp FIKKUSU_REPORT.json "$WORK/report.json"; fi
+          rm -f FIKKUSU_REPORT.json
+          git add -A
+          git diff --cached --name-only > "$WORK/changed-files.txt"
+          git diff --cached --binary > "$WORK/fix.patch"
+          echo "Changed files:"; cat "$WORK/changed-files.txt"
+          tests=false; pnpm --filter shop test && tests=true
+          typecheck=false; pnpm --filter shop typecheck && typecheck=true
+          lint=false; pnpm lint && lint=true
+          printf '{"tests":%s,"typecheck":%s,"lint":%s}\n' "$tests" "$typecheck" "$lint" \
+            > "$WORK/verify.json"
+          cat "$WORK/verify.json"
+
+      - name: Decide between PR and escalation
+        id: assess
+        if: always() && steps.prepare.outcome == 'success'
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          node tools/src/agent/cli.ts assess "$WORK" "$RUN_URL" >> "$GITHUB_OUTPUT"
+          cat "$WORK/body.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.prepare.outcome == 'success'
+        with:
+          name: fikkusu-fix
+          path: ${{ runner.temp }}/fikkusu
+          retention-days: 30
+
+  publish:
+    needs: fix
+    if: always() && (needs.fix.outputs.outcome == 'pr' || needs.fix.outputs.outcome == 'escalate')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: publish
+    permissions:
+      contents: read
+    steps:
+      # A GitHub App token, not GITHUB_TOKEN: PRs opened with GITHUB_TOKEN do not trigger the
+      # ci/policy workflows. The app has no `workflows` permission, so GitHub itself refuses
+      # any push that touches .github/workflows.
+      - uses: actions/create-github-app-token@v2
+        id: app
+        with:
+          app-id: ${{ vars.FIKKUSU_BOT_APP_ID }}
+          private-key: ${{ secrets.FIKKUSU_BOT_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v5
+        with:
+          ref: staging
+          token: ${{ steps.app.outputs.token }}
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: fikkusu-fix
+          path: ${{ runner.temp }}/fikkusu
+
+      - name: Make sure labels exist
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          gh label create fikkusu --color 5319e7 --description "Opened by the fikkusu agent" --force
+          gh label create needs-human --color d93f0b --description "Automation stopped; a human must decide" --force
+
+      - name: Open or update the pull request
+        if: needs.fix.outputs.outcome == 'pr'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          ISSUE_ID: ${{ needs.fix.outputs.issue_id }}
+          WORK: ${{ runner.temp }}/fikkusu
+        run: |
+          branch="fikkusu/issue-$ISSUE_ID"
+          git config user.name "fikkusu[bot]"
+          git config user.email "fikkusu-bot@users.noreply.github.com"
+          git switch -c "$branch"
+          git apply --index "$WORK/fix.patch"
+          { cat "$WORK/title.txt"; printf '\n\nSentry issue %s\n' "$ISSUE_ID"; } > "$WORK/commit-msg.txt"
+          git commit -q -F "$WORK/commit-msg.txt"
+          git push --force origin "$branch"
+
+          existing=$(gh pr list --head "$branch" --base staging --state open --json number -q '.[0].number')
+          if [[ -n "$existing" ]]; then
+            gh pr edit "$existing" --title "$(cat "$WORK/title.txt")" --body-file "$WORK/body.md"
+            echo "Updated PR #$existing" >> "$GITHUB_STEP_SUMMARY"
+          else
+            url=$(gh pr create --base staging --head "$branch" \
+              --title "$(cat "$WORK/title.txt")" --body-file "$WORK/body.md" --label fikkusu)
+            echo "Opened $url" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Escalate to a human
+        if: needs.fix.outputs.outcome == 'escalate'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          WORK: ${{ runner.temp }}/fikkusu
+        run: |
+          url=$(gh issue create --title "$(cat "$WORK/title.txt")" --body-file "$WORK/body.md" \
+            --label needs-human --label fikkusu)
+          echo "Escalated: $url" >> "$GITHUB_STEP_SUMMARY"
